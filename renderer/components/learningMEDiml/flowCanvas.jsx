@@ -1348,8 +1348,12 @@ const FlowCanvas = ({ workflowType, setWorkflowType }) => {
       })
       // Empties the canvas first, so the node components are created again for the new scene: a node keeping
       // the id of a node of the previous scene would otherwise keep the state of its component (e.g. selected
-      // folders) and skip its initialization, displaying the previous settings while saving the new ones
-      flushSync(() => setNodes([]))
+      // folders) and skip its initialization, displaying the previous settings while saving the new ones.
+      // The edges are removed with the nodes: the effects run in between, and fail on edges without their nodes
+      flushSync(() => {
+        setNodes([])
+        setEdges([])
+      })
       const { x = 0, y = 0, zoom = 1 } = newScene.viewport || {}
       setNodes(newScene.nodes || [])
       setEdges(newScene.edges || [])
