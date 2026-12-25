@@ -1,4 +1,5 @@
 /* eslint-disable no-prototype-builtins */
+import { ipcRenderer } from "electron"
 import { Accordion, AccordionTab } from 'primereact/accordion'
 import { Button } from 'primereact/button'
 import { Column } from 'primereact/column'
@@ -186,7 +187,7 @@ const ResultsPaneMEDiml = () => {
           port,
           "/learning_MEDiml/run_all/generate_pips",
           newFlow,
-          (response) => {
+          async (response) => {
             console.log("received results:", response)
             setGeneratingPipeline(null)
             if (!response.error) {
@@ -198,7 +199,11 @@ const ResultsPaneMEDiml = () => {
                 var pathNotebook = response.path_notebook;
                 var portNotebook = port + 1;
                 var exec = require('child_process').exec;
-                exec(`jupyter notebook --port=${portNotebook} ${pathNotebook}`,
+                // On macOS, lightgbm and xgboost need the OpenMP library bundled with scikit-learn. The variable is set in
+                // the command itself: macOS removes the DYLD_* variables given to /bin/sh through its environment
+                const openMPEnvironment = await ipcRenderer.invoke("getOpenMPEnvironment")
+                const variables = Object.entries(openMPEnvironment).map(([name, value]) => `${name}="${value}" `).join("")
+                exec(`${variables}jupyter notebook --port=${portNotebook} ${pathNotebook}`,
                     function (error, stdout, stderr) {
                         console.log('stdout: ' + stdout);
                         console.error('stderr: ' + stderr);

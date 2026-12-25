@@ -1,0 +1,59 @@
+name: Check the Python packages on macOS
+# Installs the Python environment of the app on a Mac without Homebrew's OpenMP library (libomp), like most users'
+# Macs, and trains models in it. lightgbm and xgboost do not include that library: see go_server/src/openmp.go
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "pythonEnv/requirements_mac.txt"
+      - "go_server/src/**"
+      - ".github/workflows/checkPythonMacOS.yml"
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest # Apple Silicon
+            architecture: aarch64
+          - runner: macos-15-intel
+            architecture: x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Go >= 1.24 is required on macOS: older linkers do not write the LC_UUID load command
+      - name: Setup Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: "1.24"
+
+      - name: Remove Homebrew's and MacPorts' OpenMP library
+        run: |
+          brew uninstall --ignore-dependencies --force libomp || true
+          for folder in /opt/homebrew/opt/libomp/lib /usr/local/opt/libomp/lib /opt/local/lib/libomp /usr/local/lib; do
+            if [ -e "$folder/libomp.dylib" ]; then
+              echo "libomp.dylib is still in $folder, this check would not be meaningful" >&2
+              exit 1
+            fi
+          done
+
+      # Same Python build as main/utils/pythonEnv.js
+      - name: Install Python and the required packages
+        run: |
+          curl -fSL --retry 3 -o python.tar.gz "https://github.com/indygreg/python-build-standalone/releases/download/20240224/cpython-3.9.18+20240224-${{ matrix.architecture }}-apple-darwin-install_only.tar.gz"
+          tar -xzf python.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/python/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/python/bin/python" -m pip install -r pythonEnv/requirements_mac.txt
+
+      - name: Train models with the environment of the Go server
+        working-directory: go_server
+        run: go test -v ./src
+        env:
+          MEDIML_TEST_PYTHON: ${{ runner.temp }}/python/bin/python

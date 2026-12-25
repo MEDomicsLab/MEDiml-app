@@ -171,9 +171,11 @@ const SettingsPage = ({ pageId = "settings", isActive = true }) => {
     setIsInstallingRequirements(true)
     ipcRenderer
       .invoke("installMissingPythonRequirements", bundledPythonPath, missingRequirements.map((r) => r.requirement))
-      .then(({ success, code }) => {
+      .then(({ success, code, error }) => {
         if (success) {
           toast.success("Missing Python packages installed")
+        } else if (error) {
+          toast.error(`Package installation failed: ${error}`)
         } else {
           toast.error(`Package installation failed (pip exit code ${code}). See the notifications for pip's output.`)
         }
@@ -447,9 +449,10 @@ const SettingsPage = ({ pageId = "settings", isActive = true }) => {
                       <Button
                         label="Install Python"
                         onClick={() => {
-                          ipcRenderer.invoke("installBundledPythonExecutable").then(() => {
-                            checkBundledPython()
-                          })
+                          ipcRenderer
+                            .invoke("installBundledPythonExecutable")
+                            .catch((error) => toast.error(`Python installation failed: ${error?.message || error}`))
+                            .finally(() => checkBundledPython())
                         }}
                       />
                     )}

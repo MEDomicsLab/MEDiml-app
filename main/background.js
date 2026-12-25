@@ -14,7 +14,10 @@ import {
   checkPythonRequirements,
   installRequiredPythonPackages,
   getMissingPythonRequirements,
-  installPythonRequirements
+  installPythonRequirements,
+  getPythonEnvironment,
+  getOpenMPEnvironment,
+  verifyPythonPackages
 } from "./utils/pythonEnv"
 import { installMongoDB, checkRequirements } from "./utils/installation"
 import { startWorkspaceWatcher, stopWorkspaceWatcher } from "./utils/workspaceWatcher"
@@ -512,6 +515,7 @@ ipcMain.handle("installBundledPythonExecutable", async (event) => {
     // Check if the required packages are installed
     let requirementsInstalled = checkPythonRequirements()
     if (requirementsInstalled) {
+      await verifyPythonPackages(pythonInstalled)
       return true
     } else {
       await installRequiredPythonPackages(mainWindow)
@@ -526,6 +530,12 @@ ipcMain.handle("checkRequirements", async (event) => {
 
 ipcMain.handle("checkPythonRequirements", async (event) => {
   return checkPythonRequirements()
+})
+
+// Environment variables to add to the commands running Python outside of the Go server (e.g. jupyter)
+ipcMain.handle("getOpenMPEnvironment", async () => {
+  if (process.platform !== "darwin") return {}
+  return getOpenMPEnvironment(getBundledPythonEnvironment() || getPythonEnvironment())
 })
 
 // Throws (rejecting the renderer's invoke) if the interpreter can't run, so the UI can tell
