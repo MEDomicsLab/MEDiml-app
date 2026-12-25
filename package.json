@@ -35,6 +35,7 @@
     "extends": null,
     "afterSign": "./utilScripts/macAfterSign.js",
     "mac": {
+      "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
       "category": "public.app-category.developer-tools",
       "target": "dmg"
     },
@@ -58,7 +59,7 @@
     "build:mac": "bash ./utilScripts/build_preparation_mac.sh && nextron build --mac",
     "publish:linux": "bash ./utilScripts/build_preparation_linux.sh && nextron build --linux --publish always",
     "publish:win": ".\\utilScripts\\build_preparation_win.bat && nextron build --win --publish always",
-    "publish:mac": "nextron build --mac --publish always",
+    "publish:mac": "bash ./utilScripts/build_preparation_mac.sh && nextron build --mac --publish always",
     "lint:css": "stylelint \"renderer/**/*.css\"",
     "lint:css:fix": "stylelint \"renderer/**/*.css\" --fix",
     "css:audit": "node utilScripts/css-audit.mjs",

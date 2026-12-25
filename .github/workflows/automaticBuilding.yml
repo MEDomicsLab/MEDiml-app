@@ -123,8 +123,18 @@ jobs:
         env:
           VERSION: ${{ steps.get-tag.outputs.VERSION }}
 
+  # One app per architecture, each built on its own kind of Mac: the Go server and Electron are built for the runner's
   build-mac:
-    runs-on: macos-latest
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest # Apple Silicon
+            arch: arm64
+            machine: arm64
+          - runner: macos-15-intel
+            arch: x64
+            machine: x86_64
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout code
@@ -148,8 +158,8 @@ jobs:
         with:
           node-version: 18.13
 
-      - name: Mac OS X with M1 chip
-        run: uname -m
+      - name: Check the architecture of the runner
+        run: test "$(uname -m)" = "${{ matrix.machine }}"
 
       - name: Install Python 2.7
         uses: actions/setup-python@v2
@@ -247,11 +257,20 @@ jobs:
           VERSION=${GITHUB_REF/refs\/tags\//}
           echo "::set-output name=VERSION::${VERSION#v}"
 
+      - name: Check the architecture of the app
+        run: |
+          app=$(find build/dist -maxdepth 2 -name "MEDiml-app.app" | head -1)
+          for file in "$app/Contents/MacOS/MEDiml-app" "$app/Contents/Resources/go_executables/server_go_mac"; do
+            echo "$file: $(lipo -archs "$file")"
+            test "$(lipo -archs "$file")" = "${{ matrix.machine }}"
+          done
+
       - name: Archive Mac
         uses: actions/upload-artifact@v4
         with:
-          name: mac-built
-          path: ./build/dist/MEDiml-app-${{ env.VERSION }}-mac.dmg
+          name: mac-built-${{ matrix.arch }}
+          path: ./build/dist/MEDiml-app-${{ env.VERSION }}-mac-${{ matrix.arch }}.dmg
+          if-no-files-found: error
         env:
           VERSION: ${{ steps.get-tag.outputs.VERSION }}
 
@@ -273,10 +292,11 @@ jobs:
         with:
           name: linux-built-ubuntu
 
-      - name: Download Mac
+      - name: Download Mac (Apple Silicon and Intel)
         uses: actions/download-artifact@v4
         with:
-          name: mac-built
+          pattern: mac-built-*
+          merge-multiple: true
 
       - name: Install zip
         run: sudo apt-get install zip
@@ -312,7 +332,8 @@ jobs:
           files: |
             ./MEDiml-app-${{ env.VERSION }}-win.exe
             ./MEDiml-app-${{ env.VERSION }}-ubuntu.deb
-            ./MEDiml-app-${{ env.VERSION }}-mac.dmg
+            ./MEDiml-app-${{ env.VERSION }}-mac-arm64.dmg
+            ./MEDiml-app-${{ env.VERSION }}-mac-x64.dmg
             ./MEDiml-app-PythonEnv-win.zip
             ./MEDiml-app-PythonEnv-linux.zip
             ./MEDiml-app-PythonEnv-mac.zip
@@ -320,6 +341,7 @@ jobs:
           body: |
             MEDiml-app-${{ env.VERSION }}
             This is a full release of MEDiml-app. This release includes the MEDiml application and the Python environment.
+            On macOS, download `mac-arm64` for Apple Silicon (M1 and later) or `mac-x64` for Intel.
             Refer to the [Documentation](https://medomicslab.gitbook.io/mediml-app-docs/)
             ${{ github.ref }}
           draft: true

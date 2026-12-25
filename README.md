@@ -124,7 +124,8 @@ Many of the people who need radiomics features, such as clinicians, medical phys
 | --- | --- |
 | Windows 10 or 11 (64-bit) | `.exe` |
 | Ubuntu 22.04 or later (64-bit) | `.deb` |
-| macOS (Apple silicon) | `.dmg` |
+| macOS 12 or later (Apple silicon: M1 and later) | `-mac-arm64.dmg` |
+| macOS 12 or later (Intel) | `-mac-x64.dmg` |
 
 #### <a id="requirements"></a> Requirements
 
