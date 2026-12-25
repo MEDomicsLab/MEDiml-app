@@ -39,8 +39,8 @@ def get_internal_cv_folds(outcome_table_binary_train: pd.DataFrame) -> int:
     """Returns the number of internal cross-validation folds PyCaret can use with these training patients.
 
     PyCaret trains on 70% of the patients (stratified by outcome) and cross-validates them in 5 folds, which fails
-    for every model when that 70% holds fewer than 5 patients (fewer than 8 patients in all). In that case only, the
-    folds are reduced to what the smallest outcome class allows, so that the other experiments keep their 5 folds.
+    for every model when no outcome class has 5 patients in that 70% (e.g. 8 patients, 4 of each outcome). In that case
+    only, the folds are reduced to what the smallest outcome class allows, so that the other experiments keep their 5 folds.
 
     Raises:
         ValueError: If there are too few patients, or a single outcome class, to train and cross-validate a model.
@@ -63,7 +63,9 @@ def get_internal_cv_folds(outcome_table_binary_train: pd.DataFrame) -> int:
                          f"of each outcome are needed. {advice}")
 
     n_train = math.floor(PYCARET_TRAIN_SIZE * n_patients)
-    if n_train >= DEFAULT_INTERNAL_CV_FOLDS:
+    # Largest outcome class in PyCaret's stratified training set (rounded to the nearest, ties down)
+    largest_class_train = math.ceil(n_train * class_counts.max() / n_patients - 0.5)
+    if largest_class_train >= DEFAULT_INTERNAL_CV_FOLDS:
         return DEFAULT_INTERNAL_CV_FOLDS
     # Lower bound of the smallest outcome class in PyCaret's stratified training set, each fold needs one of each
     smallest_class_train = min(math.floor(n_train * count / n_patients) for count in class_counts)

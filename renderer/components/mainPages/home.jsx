@@ -49,7 +49,8 @@ const POC_EXTRA_FILES = [
 ]
 
 // localStorage key of the POC variants already present, as { [workspacePath]: { [pocSize]: pocDataPath } }
-const POC_PRESENT_KEY = "pocDataPresent"
+// Renamed (V2) to re-enable the cards once: clicking again completes the outcomes file of older light versions, without downloading the images
+const POC_PRESENT_KEY = "pocDataPresentV2"
 
 const readPocPresentMap = () => {
   try {
