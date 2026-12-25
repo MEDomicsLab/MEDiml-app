@@ -168,6 +168,7 @@ func StartPythonScripts(jsonParam string, filename string, id string) (string, e
 		Cmd:      exec.Command(condaEnv, "-u", script, "--json-param", jsonParam, "--id", id),
 		Progress: "",
 	}
+	Scripts[id].Cmd.Env = pythonScriptEnv(condaEnv)
 	// The script and the worker processes it starts can then be stopped together (see KillScript)
 	setProcessGroup(Scripts[id].Cmd)
 	stdout, err := Scripts[id].Cmd.StdoutPipe()

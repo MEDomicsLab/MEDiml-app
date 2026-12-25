@@ -3,8 +3,9 @@ const fs = require("fs")
 const os = require("os")
 var path = require("path")
 const util = require("util")
-const { execSync, execFileSync, spawn } = require("child_process")
+const { execSync, execFile, execFileSync, spawn } = require("child_process")
 const exec = util.promisify(require("child_process").exec)
+const execFilePromise = util.promisify(execFile)
 
 // Output buffer of the installation commands (pip, tar, curl), large enough for their verbose output
 const INSTALLATION_MAX_BUFFER = 100 * 1024 * 1024
@@ -195,8 +196,50 @@ export function getRequirementsFilePath() {
   return path.join(pythonEnvDir, requirementsFileName)
 }
 
+/**
+ * @description On macOS, lightgbm and xgboost need an OpenMP library (libomp.dylib) that their pip packages do not include.
+ *              scikit-learn bundles it, so its folder is given to macOS as a fallback library folder.
+ *              The scripts run by the Go server get it from go_server/src/openmp.go, which must be kept in sync.
+ * @param {String} pythonPath The path to the python executable
+ * @returns {Object} The environment variables to add when running Python, empty if there are none to add
+ */
+export function getOpenMPEnvironment(pythonPath) {
+  if (process.platform !== "darwin" || !pythonPath) return {}
+  const libPath = path.join(path.dirname(path.dirname(pythonPath)), "lib")
+  if (!fs.existsSync(libPath)) return {}
+  const openMPFolder = fs
+    .readdirSync(libPath)
+    .filter((name) => name.startsWith("python3"))
+    .map((name) => path.join(libPath, name, "site-packages", "sklearn", ".dylibs"))
+    .find((folder) => fs.existsSync(path.join(folder, "libomp.dylib")))
+  if (!openMPFolder) return {}
+  // Setting the variable replaces the default folders of macOS, so they are kept explicitly
+  return { DYLD_FALLBACK_LIBRARY_PATH: `${openMPFolder}:${process.env.DYLD_FALLBACK_LIBRARY_PATH || "/usr/local/lib:/usr/lib"}` }
+}
+
+/**
+ * @description Checks that the machine learning packages can be loaded: pip succeeds even when a system library they need is missing
+ * @param {String} pythonPath The path to the python executable
+ * @throws {Error} If they can not be loaded, with a single-line message to display to the user
+ */
+export async function verifyPythonPackages(pythonPath) {
+  try {
+    await execFilePromise(pythonPath, ["-c", "import sklearn, lightgbm, xgboost"], {
+      env: { ...process.env, ...getOpenMPEnvironment(pythonPath) },
+      maxBuffer: INSTALLATION_MAX_BUFFER
+    })
+  } catch (error) {
+    console.error("The machine learning packages could not be loaded:", error)
+    const details = String(error.stderr || error.message)
+    const reason = details.split("\n").find((line) => /^\S*(Error|Exception)\b.*:/.test(line)) || details.trim().split("\n").pop()
+    const hint = process.platform === "darwin" && details.includes("libomp") ? " The OpenMP library is missing: run \"brew install libomp\" in a terminal, then try again." : ""
+    throw new Error(`the packages were installed, but the machine learning ones (lightgbm, xgboost) could not be loaded.${hint} Details: ${reason.trim()}`)
+  }
+}
+
 export async function installRequiredPythonPackages(mainWindow) {
   await installPythonPackage(mainWindow, getBundledPythonEnvironment(), null, getRequirementsFilePath(), (fraction) => sendPythonInstallationProgress(mainWindow, 99 * fraction))
+  await verifyPythonPackages(getBundledPythonEnvironment())
   sendPythonInstallationProgress(mainWindow, 100)
 }
 
@@ -294,7 +337,8 @@ export function checkPythonRequirements(pythonPath = null, requirementsFilePath 
 /**
  * @description pip-installs `requirements` (specifier strings such as "pydantic<2") into `pythonPath`,
  * streaming pip's output to the notification area.
- * @returns {Promise<{success: Boolean, code: Number}>}
+ * @returns {Promise<{success: Boolean, code: Number, error: String|undefined}>} `error` is set when pip succeeded
+ *   but the machine learning packages can not be loaded
  */
 export function installPythonRequirements(mainWindow, pythonPath, requirements) {
   return new Promise((resolve) => {
@@ -305,7 +349,12 @@ export function installPythonRequirements(mainWindow, pythonPath, requirements) 
       console.error("pip install failed to start:", error)
       resolve({ success: false, code: -1 })
     })
-    child.on("close", (code) => resolve({ success: code === 0, code }))
+    child.on("close", (code) => {
+      if (code !== 0) return resolve({ success: false, code })
+      verifyPythonPackages(pythonPath)
+        .then(() => resolve({ success: true, code }))
+        .catch((error) => resolve({ success: false, code, error: error.message }))
+    })
   })
 }
 
@@ -477,6 +526,7 @@ export async function installBundledPythonExecutable(mainWindow) {
     }
   }
   const installed = getBundledPythonEnvironment() !== null
+  if (installed) await verifyPythonPackages(getBundledPythonEnvironment())
   if (installed) sendPythonInstallationProgress(mainWindow, 100)
   return installed
 }
