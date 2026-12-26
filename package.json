@@ -12,6 +12,7 @@
     "directories": {
       "output": "build/dist"
     },
+    "electronDist": "node_modules/electron/dist",
     "files": [
       "app/**/*",
       "node_modules/**/*",
@@ -159,6 +160,7 @@
     "react-bootstrap": "^2.7.1",
     "react-dom": "^18.2.0",
     "stylelint": "^16.26.1",
-    "stylelint-config-standard": "^36.0.1"
+    "stylelint-config-standard": "^36.0.1",
+    "typescript": "^5.9.3"
   }
 }
