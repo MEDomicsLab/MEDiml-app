@@ -263,7 +263,7 @@ class GoExecScriptDownloadSTSPoc(GoExecutionScript):
 
         self.set_progress(label="Downloading the outcomes", now=97)
         try:
-            outcomes = write_outcomes(present_patients, target_root / OUTCOMES_FILE)
+            outcomes = write_outcomes(POC_ARCHIVES["full"]["patients"], target_root / OUTCOMES_FILE)
         except (requests.RequestException, ValueError) as e:
             go_print(f"Could not write the outcomes: {e}")
             return get_response_from_error(toast="The POC images are ready, but the outcomes could not be downloaded from Zenodo. Click again to retry.")
@@ -278,8 +278,8 @@ class GoExecScriptDownloadSTSPoc(GoExecutionScript):
                 toast="The POC images and outcomes are ready, but the clinical data or ROI names could not be downloaded from Zenodo. Click again to retry."
             )
 
-        # Counts are for the requested version, the outcomes file covers every patient in DATA/STS_POC
-        version_patients = [p for p in patients if p in outcomes]
+        # Counts are for the requested version, the outcomes file covers the whole cohort
+        version_patients = [p for p in patients if p in present_patients]
         return {
             "downloaded": downloaded,
             "skipped": skipped,

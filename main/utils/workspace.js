@@ -42,7 +42,6 @@ export function setWorkingDirectory(event, mainWindow) {
               if (result.response === 0) {
                 // If the user clicks on "Yes"
                 mainWindow.webContents.send("setWorkingDirectoryInApp", file)
-                mainWindow.webContents.send("setRecentWorkspacesInApp", file)
               } else if (result.response === 1) {
                 // If the user clicks on "No"
                 console.log("Dialog was canceled")

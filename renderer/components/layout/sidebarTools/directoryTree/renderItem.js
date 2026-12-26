@@ -222,7 +222,9 @@ const RenderItem = ({ item, depth, children, title, context, arrow }, additional
         >
           <div>
             {iconExtension.folder(context.isExpanded)}
-            <span className="label">{title}</span>
+            <span className="label" title={item.data}>
+              {title}
+            </span>
           </div>
         </InteractiveComponent>
       </div>
@@ -300,7 +302,9 @@ const RenderItem = ({ item, depth, children, title, context, arrow }, additional
               >
                 <div>
                   {iconExtension[item.type]}
-                  <span className="label">{title}</span>
+                  <span className="label" title={item.data}>
+                    {title}
+                  </span>
                   {item.isLocked && (
                     <span className="emoji" title={`This item is used in ${additionalParams.dirTree[item.usedIn] ? additionalParams.dirTree[item.usedIn].data : "a generated notebook"}`}>
                       <Lock size={iconSize} />

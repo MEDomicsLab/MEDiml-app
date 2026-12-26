@@ -1,11 +1,15 @@
 /* eslint-disable no-unused-vars */
+import { confirmDialog } from "primereact/confirmdialog"
 import { useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { flushSync } from "react-dom"
 import { toast } from "react-toastify"
 
 // Import utilities
 import uuid from "react-native-uuid"
 import { loadJsonSync, processBatchSettings } from "../../utilities/fileManagementUtils"
 import { requestBackend } from "../../utilities/requests"
+import { downloadSceneFile, parseSceneFile, pickJsonFile } from "../../utilities/sceneFile"
+import { updateHasWarning } from "../flow/node"
 import ProgressBarRequests from "../generalPurpose/progressBarRequests"
 
 // Workflow imports
@@ -44,6 +48,12 @@ import { MEDDataObject } from "../workspace/NewMedDataObject"
 
 // Static nodes parameters
 const staticNodesParams = nodesParams
+
+// Static parameters of a node of a loaded or imported scene, undefined if the node does not exist in the extraction module
+const getSetupParam = (node) => {
+  const subworkflowType = node.data?.internal?.subflowId === "MAIN" ? "extraction" : "features"
+  return staticNodesParams[subworkflowType][node.name?.toLowerCase().replaceAll(" ", "_").replaceAll("-", "_")]
+}
 
 /**
  * @param {String} id id of the workflow for multiple workflows management
@@ -925,12 +935,16 @@ const FlowCanvas = ({ workflowType, setWorkflowType }) => {
       // For each nodes in the json file, add the specific parameters
       Object.values(newScene.nodes).forEach((node) => {
         // the line below is important because functions are not serializable
-        // set workflow type and get default parameters
-        let subworkflowType = node.data.internal.subflowId === "MAIN" ? "extraction" : "features"
-        let setupParams = deepCopy(staticNodesParams[subworkflowType][node.name.toLowerCase().replaceAll(" ", "_").replaceAll("-", "_")])
-        node.data.setupParam = setupParams
+        node.data.setupParam = deepCopy(getSetupParam(node))
+        updateHasWarning(node.data)
       })
-      const { x = 0, y = 0, zoom = 1 } = newScene.viewport
+      // Empties the canvas first, so the node components are created again for the new scene: a node keeping
+      // the id of a node of the previous scene would otherwise keep the state (settings) of its component
+      flushSync(() => {
+        setNodes([])
+        setEdges([])
+      })
+      const { x = 0, y = 0, zoom = 1 } = newScene.viewport || {}
       setNodes(newScene.nodes || [])
       setEdges(newScene.edges || [])
       setViewport({ x, y, zoom })
@@ -958,6 +972,62 @@ const FlowCanvas = ({ workflowType, setWorkflowType }) => {
       toast.warn("No workflow to export!")
     }
   }, [reactFlowInstance, nodes])
+
+  /**
+   * @description
+   * Export the scene as a .json file that other MEDiml users can import
+   */
+  const onExportScene = useCallback(() => {
+    if (!reactFlowInstance || nodes.length === 0) {
+      toast.warn("No scene to export!")
+      return
+    }
+    const flow = deepCopy(reactFlowInstance.toObject())
+    flow.nodes.forEach((node) => {
+      // setupParam is restored from nodesParams on import
+      node.data.setupParam = null
+      // The results and the volumes loaded in the viewer are on this computer, they are not shared
+      node.data.internal.enableView = false
+      if (node.data.internal.results) node.data.internal.results = {}
+      delete node.selected
+    })
+    flow.edges.forEach((edge) => delete edge.selected)
+    const sceneName = medDataStore.snapshot()[pageId]?.name?.split(".medext")[0] || "scene"
+    downloadSceneFile(flow, sceneName, "extraction")
+  }, [reactFlowInstance, nodes, pageId])
+
+  /**
+   * @description
+   * Replace the scene with one imported from a .json file exported by another MEDiml user
+   */
+  const onImportScene = useCallback(async () => {
+    let file, scene
+    try {
+      file = await pickJsonFile()
+      if (!file) return
+      scene = parseSceneFile(file.content, "extraction", getSetupParam)
+    } catch (error) {
+      toast.error(error.message)
+      return
+    }
+    const loadScene = () => {
+      updateScene(scene)
+      toast.success(`Scene imported from ${file.name}. Save the scene to keep it.`)
+    }
+    if (nodes.length === 0) {
+      loadScene()
+      return
+    }
+    // In-page dialog rather than the native confirm(), which can leave the page without keyboard focus on Windows
+    confirmDialog({
+      message: `Importing ${file.name} will replace the current scene. Unsaved changes will be lost.`,
+      header: "Import Scene",
+      icon: "pi pi-exclamation-triangle",
+      acceptLabel: "Import",
+      rejectLabel: "Cancel",
+      accept: loadScene
+    })
+  }, [nodes])
 
   /**
    * @description
@@ -1040,7 +1110,9 @@ const FlowCanvas = ({ workflowType, setWorkflowType }) => {
                     { type: "run", onClick: onRun },
                     { type: "clear", onClick: onClear },
                     { type: "save", onClick: onSave },
-                    { type: "export", onClick: onExport }
+                    { type: "export", onClick: onExport },
+                    { type: "exportScene", onClick: onExportScene },
+                    { type: "importScene", onClick: onImportScene, disabled: isProgressUpdating }
                   ]}
                   op={op}
                 />

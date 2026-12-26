@@ -217,19 +217,17 @@ if (isProd) {
     }
   })
 
-  ipcMain.handle("updateWorkspace", async (event, data) => {
-    // Receives a message from Next.js to update workspace
-    console.error("updateWorkspace : ", data)
-    console.error("updateWorkspace event : ", event)
-    updateWorkspace(data)
-  })
-
   ipcMain.handle("setWorkingDirectory", async (event, data) => {
     app.setPath("sessionData", data)
     createWorkingDirectory() // Create DATA & EXPERIMENTS directories
     console.log(`setWorkingDirectory : ${data}`)
     createMedomicsDirectory(data)
     hasBeenSet = true
+    // Add the workspace to the recent ones, and refresh them in the home page and in the "Open recent" menu
+    updateWorkspace(data)
+    event.sender.send("recentWorkspaces", loadWorkspaces())
+    menuTemplate[0].submenu[0].submenu = getRecentWorkspacesOptions(null, mainWindow, hasBeenSet, serverPort)
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate))
     try {
       // Stop MongoDB if it's running
       await stopMongoDB(mongoProcess)
