@@ -717,40 +717,8 @@ class MainInnerContainer extends React.Component<any, { layoutFile: string | nul
           return <ZoomPanPinchComponent imagePath={config.path} image={image.toDataURL()} width={width} height={height} options={""} />
         }
       }
-    } else if (component === "evaluationPage") {
-      if (node.getExtraData().data == null) {
-        const config = node.getConfig()
-        return <EvaluationPage pageId={config.id} />
-      }
-    } else if (component === "extractionTextPage") {
-      if (node.getExtraData().data == null) {
-        const config = node.getConfig()
-        if (config.path !== null) {
-          return <ExtractionTextPage pageId={config.uuid} />
-        } else {
-          return <ExtractionTextPage pageId={"ExtractionTextPage"} />
-        }
-      }
     } else if (component === "modulesLandingPage") {
       return <ModulesLandingPage/>
-    } else if (component === "MEDprofilesViewer") {
-      if (node.getExtraData().data == null) {
-        const config = node.getConfig()
-        if (config.path !== null) {
-          return <MEDprofilesViewer pageId={config.uuid} MEDclassesFolder={config?.MEDclassesFolder} MEDprofilesBinaryFile={config?.MEDprofilesBinaryFile} />
-        } else {
-          return <MEDprofilesViewer pageId={"MEDprofilesViewer"} MEDclassesFolder={config?.MEDclassesFolder} MEDprofilesBinaryFile={config?.MEDprofilesBinaryFile} />
-        }
-      }
-    } else if (component === "extractionImagePage") {
-      if (node.getExtraData().data == null) {
-        const config = node.getConfig()
-        if (config.path !== null) {
-          return <ExtractionImagePage pageId={config.uuid} />
-        } else {
-          return <ExtractionImagePage pageId={"ExtractionImagePage"} />
-        }
-      }
     } else if (component === "extractionMEDimlPage") {
       const config = node.getConfig()
       if (config.uuid) {
@@ -834,24 +802,6 @@ class MainInnerContainer extends React.Component<any, { layoutFile: string | nul
           return <ModulePage><DataManager pageId={"DataManagerPage"} /></ModulePage>
         }
       }
-    }else if (component === "extractionTSPage") {
-      if (node.getExtraData().data == null) {
-        const config = node.getConfig()
-        if (config.path !== null) {
-          return <ExtractionTSPage pageId={config.uuid} configPath={config.path} />
-        } else {
-          return <ExtractionTSPage pageId={"ExtractionTSPage"} />
-        }
-      }
-    } else if (component === "applicationPage") {
-      if (node.getExtraData().data == null) {
-        const config = node.getConfig()
-        if (config.path !== null) {
-          return <ApplicationPage pageId={config.uuid} />
-        } else {
-          return <ApplicationPage pageId={"EvaluationPage"} />
-        }
-      }
     } else if (component === "terminal") {
       if (node.getExtraData().data == null) {
         const config = node.getConfig()
@@ -863,12 +813,6 @@ class MainInnerContainer extends React.Component<any, { layoutFile: string | nul
         const config = node.getConfig()
 
         return <OutputPage />
-      }
-    } else if (component === "modelViewer") {
-      if (node.getExtraData().data == null) {
-        const config = node.getConfig()
-        console.log("config", config)
-        return <ModelViewer pageId={config.id} />
       }
     } else if (component === "htmlViewer") {
       if (node.getExtraData().data == null) {

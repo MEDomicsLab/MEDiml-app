@@ -204,17 +204,8 @@ const SidebarDirectoryTreeControlled = ({ setExternalSelectedItems, setExternalD
         case "openInTextEditor":
           dispatchLayout({ type: "openInTextEditor", payload: props })
           break
-        case "openInModelViewer":
-          dispatchLayout({ type: "openInModelViewer", payload: props })
-          break
         case "openInLearningModule":
           dispatchLayout({ type: "openInLearningModule", payload: props })
-          break
-        case "openInEvaluationModule":
-          dispatchLayout({ type: "openInEvaluationModule", payload: props })
-          break
-        case "openInApplicationModule":
-          dispatchLayout({ type: "openInApplicationModule", payload: props })
           break
         case "openInPandasProfiling":
           dispatchLayout({ type: "openPandasProfiling", payload: props })
@@ -292,8 +283,6 @@ const SidebarDirectoryTreeControlled = ({ setExternalSelectedItems, setExternalD
         dispatchLayout({ type: "openInPDFViewer", payload: item })
       } else if (item.type == "html") {
         dispatchLayout({ type: "openHtmlViewer", payload: item })
-      } else if (item.type == "medmodel") {
-        dispatchLayout({ type: "openInModelViewer", payload: item })
       } else {
         console.log("DBCLICKED", event, item)
       }
@@ -817,25 +806,6 @@ const SidebarDirectoryTreeControlled = ({ setExternalSelectedItems, setExternalD
         </Menu>
 
         <Menu id="MENU_MODEL">
-          <Submenu
-            className="context-submenu"
-            label={
-              <>
-                <SquareArrowOutUpRight size={"1rem"} className="context-menu-icon" />
-                Open in...
-              </>
-            }
-          >
-            <Item id="openInModelViewer" onClick={handleContextMenuAction}>
-              Model viewer (default)
-            </Item>
-            <Item id="openInEvaluationModule" onClick={handleContextMenuAction}>
-              Evaluation Module
-            </Item>
-            <Item id="openInApplicationModule" onClick={handleContextMenuAction}>
-              Application Module
-            </Item>
-          </Submenu>
           <Item id="revealInFileExplorer" onClick={handleContextMenuAction}>
             <Folder size={"1rem"} className="context-menu-icon" />
             Reveal in File Explorer

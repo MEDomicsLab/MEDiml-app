@@ -1,4 +1,8 @@
 mediml>=1.0.0
+pycaret==3.3.2
+scikit-learn==1.4.2
+lightgbm==4.6.0
+xgboost==2.1.4
 jupytext
 ipykernel
 pymongo==4.7.3

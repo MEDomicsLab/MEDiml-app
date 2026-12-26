@@ -56,6 +56,30 @@
   padding-left: 1.25rem !important;
 }
 
+/* Rows have a fixed height: a long name stays on one line and is cut with an ellipsis instead of
+   wrapping over the next rows (the full name is in the label's title). The icons keep their size. */
+.rct-tree-item-button,
+.rct-tree-item-button > div,
+.rct-tree-item-button .label,
+.rct-tree-item-renaming-input {
+  min-width: 0;
+}
+
+.rct-tree-item-button > div {
+  display: flex;
+  align-items: center;
+}
+
+.rct-tree-item-button > div > :not(.label) {
+  flex-shrink: 0;
+}
+
+.rct-tree-item-button .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .directory-tree-dropzone {
   display: block;
   position: relative;

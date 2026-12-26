@@ -95,8 +95,6 @@ function LayoutModelProvider({ children, layoutModel, setLayoutModel }) {
           return openTextEditor(action)
         case "openHtmlViewer":
           return openHtmlViewer(action)
-        case "openInModelViewer":
-          return openModelViewer(action)
         /*********** OPEN *****************/
         case "openModulesLandingPage":
           return openGeneric(action, "MEDiml Modules", "modulesLandingPage")
@@ -280,30 +278,6 @@ function LayoutModelProvider({ children, layoutModel, setLayoutModel }) {
   const openLearningMEDiml = (action) => {
     openGeneric(action, "Learning MEDiml", "LearningMEDimlPage")
   }
-  /**
-   * @summary Function that adds a tab of the Extraction Text Module to the layout model
-   * @params {Object} action - The action passed on by the dispatchLayout function
-   */
-  const openMEDprofilesViewer = (action) => {
-    let type = "MEDprofiles Viewer"
-    let component = "MEDprofilesViewer"
-
-    let id = type
-    let isAlreadyIn = checkIfIDIsInLayoutModel(id, layoutModel)
-    if (!isAlreadyIn) {
-      const newChild = {
-        type: "tab",
-        name: type,
-        id: component,
-        component: component,
-        config: { path: null, uuid: id, extension: type, MEDclassesFolder: action.payload.MEDclassesFolder, MEDprofilesBinaryFile: action.payload.MEDprofilesBinaryFile }
-      }
-      let layoutRequestQueueCopy = [...layoutRequestQueue]
-      layoutRequestQueueCopy.push({ type: "ADD_TAB", payload: newChild })
-      setLayoutRequestQueue(layoutRequestQueueCopy)
-    }
-  }
-
 
   /**
    * @summary Function that adds a tab of Dtale to the layout model
@@ -343,14 +317,6 @@ function LayoutModelProvider({ children, layoutModel, setLayoutModel }) {
    */
   const openImageViewer = (action) => {
     openInDotDotDot(action, "imageViewer")
-  }
-
-  /**
-   * @summary Function that adds a tab with a model viewer to the layout model
-   * @params {Object} action - The action passed on by the dispatchLayout function
-   */
-  const openModelViewer = (action) => {
-    openInTab(action, "modelViewer")
   }
 
   /**
@@ -439,14 +405,6 @@ function LayoutModelProvider({ children, layoutModel, setLayoutModel }) {
    */
   const openInExploratory = (action) => {
     openInDotDotDot(action, "exploratoryPage")
-  }
-
-  /**
-   * @summary Function that adds a Results page with a medDataObject to the layout model
-   * @params {Object} action - The action passed on by the dispatchLayout function, it uses the payload in the action as a JSON object to add a new child to the layout model
-   */
-  const openInEvaluation = (action) => {
-    openInTab(action, "evaluationPage")
   }
 
   /**

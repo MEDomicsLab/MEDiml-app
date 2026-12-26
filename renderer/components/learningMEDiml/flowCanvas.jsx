@@ -5,8 +5,9 @@ import { toast } from "react-toastify"
 
 // Import utilities
 import uuid from "react-native-uuid"
-import { downloadFile, loadJsonSync, processBatchSettings } from "../../utilities/fileManagementUtils.js"
+import { loadJsonSync, processBatchSettings } from "../../utilities/fileManagementUtils.js"
 import { requestBackend } from "../../utilities/requests.js"
+import { downloadSceneFile, parseSceneFile, pickJsonFile } from "../../utilities/sceneFile.js"
 import { updateHasWarning } from "../flow/node.jsx"
 import ProgressBarRequests from "../generalPurpose/progressBarRequests.jsx"
 import { getCollectionData, overwriteMEDDataObjectContent } from "../mongoDB/mongoDBUtils.js"
@@ -48,10 +49,6 @@ import { deepCopy } from "../../utilities/staticFunctions.js"
 import { useRef } from "react"
 
 const staticNodesParams = nodesParams // represents static nodes parameters
-
-// Identifies the .json files exported by the learning module, to be shared between MEDiml users
-const SCENE_FILE_FORMAT = "mediml-learning-scene"
-const SCENE_FILE_VERSION = 1
 
 // Key of a node in nodesParams.learningMEDiml, as used by updateScene to restore its setupParam
 const getSetupParamKey = (node) => node.name?.toLowerCase().replaceAll(" ", "_").replaceAll("-", "_")
@@ -172,57 +169,6 @@ const applyPlacementErrors = (nodes) => {
     return { ...node, className }
   })
   return hasChanged ? newNodes : nodes
-}
-
-/**
- * @returns {Promise<{name: String, content: Object}|null>} the selected .json file and its parsed content, null if cancelled
- * @description Opens a file dialog to select a .json file. Rejects if the file is not valid JSON.
- */
-const pickJsonFile = () => {
-  return new Promise((resolve, reject) => {
-    const input = document.createElement("input")
-    input.type = "file"
-    input.accept = ".json,application/json"
-    input.addEventListener("cancel", () => resolve(null))
-    input.onchange = async () => {
-      const file = input.files?.[0]
-      if (!file) return resolve(null)
-      try {
-        resolve({ name: file.name, content: JSON.parse(await file.text()) })
-      } catch (error) {
-        reject(new Error(`${file.name} is not a valid JSON file`))
-      }
-    }
-    input.click()
-  })
-}
-
-/**
- * @param {Object} json content of an exported scene file, or of a scene's metadata.json
- * @returns {Object} the scene ({ nodes, edges, viewport }) to load in the learning module
- * @description Throws an error with a message for the user if the file is not a learning scene
- */
-const parseSceneFile = (json) => {
-  if (json?.format !== undefined && json.format !== SCENE_FILE_FORMAT) {
-    throw new Error("This file is not a MEDiml learning scene")
-  }
-  // A raw metadata.json holds the scene itself, sometimes wrapped in an array
-  let scene = json?.format === SCENE_FILE_FORMAT ? json.scene : json
-  if (Array.isArray(scene)) scene = scene[0]
-  if (!scene || !Array.isArray(scene.nodes) || !Array.isArray(scene.edges)) {
-    throw new Error("This file is not a MEDiml learning scene: nodes or edges are missing")
-  }
-  const unknownNodes = scene.nodes.filter((node) => !isBoxNode(node) && (!node.data?.internal || !staticNodesParams.learningMEDiml[getSetupParamKey(node)]))
-  if (unknownNodes.length > 0) {
-    const names = [...new Set(unknownNodes.map((node) => node.name || node.type || node.id))].join(", ")
-    throw new Error(`This scene contains nodes the learning module does not support (${names}). Extraction scenes can only be imported in the extraction module.`)
-  }
-  const nodeIds = new Set(scene.nodes.map((node) => node.id))
-  if (scene.edges.some((edge) => !nodeIds.has(edge.source) || !nodeIds.has(edge.target))) {
-    throw new Error("This scene is corrupted: some connections link to missing nodes")
-  }
-  scene.viewport = scene.viewport || { x: 0, y: 0, zoom: 1 }
-  return scene
 }
 
 /**
@@ -1348,8 +1294,12 @@ const FlowCanvas = ({ workflowType, setWorkflowType }) => {
       })
       // Empties the canvas first, so the node components are created again for the new scene: a node keeping
       // the id of a node of the previous scene would otherwise keep the state of its component (e.g. selected
-      // folders) and skip its initialization, displaying the previous settings while saving the new ones
-      flushSync(() => setNodes([]))
+      // folders) and skip its initialization, displaying the previous settings while saving the new ones.
+      // The edges are removed with the nodes: the effects run in between, and fail on edges without their nodes
+      flushSync(() => {
+        setNodes([])
+        setEdges([])
+      })
       const { x = 0, y = 0, zoom = 1 } = newScene.viewport || {}
       setNodes(newScene.nodes || [])
       setEdges(newScene.edges || [])
@@ -1407,10 +1357,7 @@ const FlowCanvas = ({ workflowType, setWorkflowType }) => {
       delete edge.selected
     })
     const sceneName = medDataStore.snapshot()[pageId]?.name?.split(".mediml")[0] || "scene"
-    downloadFile(
-      { format: SCENE_FILE_FORMAT, version: SCENE_FILE_VERSION, sceneName, exportedAt: new Date().toISOString(), scene: flow },
-      `${sceneName}.mediml.json`
-    )
+    downloadSceneFile(flow, sceneName, "learning")
   }, [reactFlowInstance, nodes, pageId])
 
   /**
@@ -1429,7 +1376,7 @@ const FlowCanvas = ({ workflowType, setWorkflowType }) => {
 
     let scene
     try {
-      scene = parseSceneFile(file.content)
+      scene = parseSceneFile(file.content, "learning", (node) => isBoxNode(node) || staticNodesParams.learningMEDiml[getSetupParamKey(node)])
     } catch (error) {
       toast.error(error.message)
       return

@@ -14,7 +14,10 @@ import {
   checkPythonRequirements,
   installRequiredPythonPackages,
   getMissingPythonRequirements,
-  installPythonRequirements
+  installPythonRequirements,
+  getPythonEnvironment,
+  getOpenMPEnvironment,
+  verifyPythonPackages
 } from "./utils/pythonEnv"
 import { installMongoDB, checkRequirements } from "./utils/installation"
 import { startWorkspaceWatcher, stopWorkspaceWatcher } from "./utils/workspaceWatcher"
@@ -214,19 +217,17 @@ if (isProd) {
     }
   })
 
-  ipcMain.handle("updateWorkspace", async (event, data) => {
-    // Receives a message from Next.js to update workspace
-    console.error("updateWorkspace : ", data)
-    console.error("updateWorkspace event : ", event)
-    updateWorkspace(data)
-  })
-
   ipcMain.handle("setWorkingDirectory", async (event, data) => {
     app.setPath("sessionData", data)
     createWorkingDirectory() // Create DATA & EXPERIMENTS directories
     console.log(`setWorkingDirectory : ${data}`)
     createMedomicsDirectory(data)
     hasBeenSet = true
+    // Add the workspace to the recent ones, and refresh them in the home page and in the "Open recent" menu
+    updateWorkspace(data)
+    event.sender.send("recentWorkspaces", loadWorkspaces())
+    menuTemplate[0].submenu[0].submenu = getRecentWorkspacesOptions(null, mainWindow, hasBeenSet, serverPort)
+    Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate))
     try {
       // Stop MongoDB if it's running
       await stopMongoDB(mongoProcess)
@@ -512,6 +513,7 @@ ipcMain.handle("installBundledPythonExecutable", async (event) => {
     // Check if the required packages are installed
     let requirementsInstalled = checkPythonRequirements()
     if (requirementsInstalled) {
+      await verifyPythonPackages(pythonInstalled)
       return true
     } else {
       await installRequiredPythonPackages(mainWindow)
@@ -526,6 +528,12 @@ ipcMain.handle("checkRequirements", async (event) => {
 
 ipcMain.handle("checkPythonRequirements", async (event) => {
   return checkPythonRequirements()
+})
+
+// Environment variables to add to the commands running Python outside of the Go server (e.g. jupyter)
+ipcMain.handle("getOpenMPEnvironment", async () => {
+  if (process.platform !== "darwin") return {}
+  return getOpenMPEnvironment(getBundledPythonEnvironment() || getPythonEnvironment())
 })
 
 // Throws (rejecting the renderer's invoke) if the interpreter can't run, so the UI can tell
